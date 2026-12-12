@@ -138,13 +138,13 @@ public class DashboardViewModelTests
         _vm.Apply(Status);
 
         Assert.Equal($"Updated {Status.Timestamp.LocalDateTime:HH:mm:ss}", _vm.LastUpdated);
-        Assert.Equal((Tone.Good, "Online", "236.6 V at the UPS input"), (_vm.GridTone, _vm.GridValue, _vm.GridDetail));
+        Assert.Equal((Tone.Good, "Online", "236.6 V"), (_vm.GridTone, _vm.GridValue, _vm.GridDetail));
         Assert.Equal((Tone.Good, 80.0, "80 %", "≈ 0.82 kWh of 1.02 kWh stored"), (_vm.BatteryTone, _vm.BatteryPercent, _vm.BatteryValue, _vm.BatteryDetail));
         Assert.Equal((Tone.Good, "+43 W", "Charging"), (_vm.FlowTone, _vm.FlowValue, _vm.FlowDetail));
-        Assert.Equal(("5 h 13 m", "Estimated at the current 157 W load"), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        Assert.Equal(("—", ""), (_vm.RuntimeValue, _vm.RuntimeDetail)); // on the grid: no time left
         // Charging: 20 % of 1024 Wh still to store, at 43 W
-        Assert.Equal((true, "4 h 45 m", "At +43 W into the battery"), (_vm.IsCharging, _vm.ChargeTimeValue, _vm.ChargeTimeDetail));
-        Assert.Equal(("200 W", "AC 200 W · DC 0 W"), (_vm.InputValue, _vm.InputDetail));
+        Assert.Equal((true, "4 h 45 m", ""), (_vm.IsCharging, _vm.ChargeTimeValue, _vm.ChargeTimeDetail));
+        Assert.Equal(("200 W", "AC 200 W"), (_vm.InputValue, _vm.InputDetail)); // DC at 0 W left out
         Assert.Equal(("157 W", "AC 150 W · DC 7 W · 236.1 V"), (_vm.OutputValue, _vm.OutputDetail));
     }
 
@@ -157,7 +157,9 @@ public class DashboardViewModelTests
         Assert.Equal(Tone.Warning, _vm.BatteryTone);
         Assert.Equal((Tone.Warning, "−157 W", "Discharging"), (_vm.FlowTone, _vm.FlowValue, _vm.FlowDetail));
         // 35 % of 1024 Wh at 160 W
-        Assert.Equal(("2 h 14 m", "At 160 W, the average load of the last 5 minutes"), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        Assert.Equal(("2 h 14 m", ""), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        Assert.Equal("AC 150 W · DC 7 W · 236.1 V", _vm.OutputDetail);
+        Assert.Equal("", _vm.InputDetail); // AC and DC both at 0 W
     }
 
     [Theory]
@@ -182,40 +184,43 @@ public class DashboardViewModelTests
     {
         _vm.Apply(Status with { AcInputW = input, DcInputW = 0, AcOutputW = output, DcOutputW = 0 });
         Assert.Equal((tone, value), (_vm.FlowTone, _vm.FlowValue));
-        if (tone == Tone.Neutral) Assert.Equal("Idle (battery neither charging nor discharging)", _vm.FlowDetail);
+        if (tone == Tone.Neutral) Assert.Equal("", _vm.FlowDetail);
     }
 
     [Fact]
     public void The_upss_own_charge_time_is_shown_while_charging_only()
     {
         _vm.Apply(Status with { ReportedChargeTime = TimeSpan.FromMinutes(75) });
-        Assert.Equal((true, "1 h 15 m", "As the UPS itself estimates it"), (_vm.IsCharging, _vm.ChargeTimeValue, _vm.ChargeTimeDetail));
+        Assert.Equal((true, "1 h 15 m"), (_vm.IsCharging, _vm.ChargeTimeValue));
 
         _vm.Apply(Status with { ReportedChargeTime = TimeSpan.FromMinutes(75), BatteryPercent = 100 });
         Assert.Equal((false, "—", ""), (_vm.IsCharging, _vm.ChargeTimeValue, _vm.ChargeTimeDetail));
     }
 
     [Fact]
-    public void A_shorter_runtime_from_the_ups_says_so()
+    public void A_shorter_runtime_from_the_ups_is_shown()
     {
         _vm.SetLink(LinkStatus.Online);
         _vm.Apply(Status with { GridPresent = false, AcInputW = 0, ReportedRuntime = TimeSpan.FromMinutes(42) });
-        Assert.Equal(("42 m", "As the UPS itself estimates it"), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        Assert.Equal(("42 m", ""), (_vm.RuntimeValue, _vm.RuntimeDetail));
         Assert.Contains("42 m left", _vm.Summary);
     }
 
     [Fact]
     public void Times_too_long_to_mean_anything_show_a_dash()
     {
-        // 80 % of 1024 Wh at 8 W: 102 h
-        _vm.Apply(Status with { GridPresent = false, AcInputW = 0, AcOutputW = 8, DcOutputW = 0 });
-        Assert.Equal(("—", "Estimated at the current 8 W load"), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        // 80 % of 1024 Wh at 40 W: 20 h 29 m
+        _vm.Apply(Status with { GridPresent = false, AcInputW = 0, AcOutputW = 40, DcOutputW = 0 });
+        Assert.Equal(("—", ""), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        // at 41 W: 19 h 58 m
+        _vm.Apply(Status with { GridPresent = false, AcInputW = 0, AcOutputW = 41, DcOutputW = 0 });
+        Assert.Equal("19 h 58 m", _vm.RuntimeValue);
 
-        // 20 % of 1024 Wh at 6 W: 34 h, fine; the UPS's own "don't know" of 5999 minutes isn't
+        // 20 % of 1024 Wh at 6 W: 34 h; the UPS's own "don't know" of 5999 minutes too
         _vm.Apply(Status with { AcInputW = 6, DcInputW = 0, AcOutputW = 0, DcOutputW = 0 });
-        Assert.Equal("34 h 08 m", _vm.ChargeTimeValue);
+        Assert.Equal("—", _vm.ChargeTimeValue);
         _vm.Apply(Status with { ReportedChargeTime = TimeSpan.FromMinutes(5999) });
-        Assert.Equal(("—", "As the UPS itself estimates it"), (_vm.ChargeTimeValue, _vm.ChargeTimeDetail));
+        Assert.Equal(("—", ""), (_vm.ChargeTimeValue, _vm.ChargeTimeDetail));
     }
 
     [Fact]
@@ -225,7 +230,7 @@ public class DashboardViewModelTests
 
         Assert.Equal((Tone.Neutral, "—", "Unknown"), (_vm.GridTone, _vm.GridValue, _vm.GridDetail));
         Assert.Equal((Tone.Neutral, "—", ""), (_vm.FlowTone, _vm.FlowValue, _vm.FlowDetail));
-        Assert.Equal(("—", "Not enough data"), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        Assert.Equal(("—", ""), (_vm.RuntimeValue, _vm.RuntimeDetail)); // the grid unknown: no time left
         Assert.Equal(("—", "AC — · DC —"), (_vm.InputValue, _vm.InputDetail));
         Assert.Equal(("—", "AC — · DC —"), (_vm.OutputValue, _vm.OutputDetail));
     }
@@ -233,8 +238,10 @@ public class DashboardViewModelTests
     [Fact]
     public void No_load_has_no_runtime_estimate()
     {
-        _vm.Apply(Status with { AcOutputW = 0, DcOutputW = 0 });
+        _vm.Apply(Status with { GridPresent = false, AcInputW = 0, AcOutputW = 0, DcOutputW = 0 });
         Assert.Equal(("—", "No load"), (_vm.RuntimeValue, _vm.RuntimeDetail));
+        _vm.Apply(Status with { GridPresent = false, AcInputW = 0, AcOutputW = 100, CapacityWh = null });
+        Assert.Equal(("—", "Not enough data"), (_vm.RuntimeValue, _vm.RuntimeDetail));
         _vm.Apply(Status with { GridPresent = true, AcInputVoltage = null });
         Assert.Equal("Mains power present", _vm.GridDetail);
     }

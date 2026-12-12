@@ -114,7 +114,7 @@ public class UpsModelTests
     public void Estimates_too_long_to_mean_anything_show_as_a_dash()
     {
         Assert.Equal("—", UpsFormat.Estimate(null));
-        Assert.Equal("99 h 00 m", UpsFormat.Estimate(UpsFormat.MaxEstimate));
+        Assert.Equal("20 h 00 m", UpsFormat.Estimate(UpsFormat.MaxEstimate));
         Assert.Equal("—", UpsFormat.Estimate(UpsFormat.MaxEstimate + TimeSpan.FromMinutes(1)));
         Assert.Equal("—", UpsFormat.Estimate(TimeSpan.FromHours(500)));
         Assert.Equal("1 h 30 m", UpsFormat.Estimate(TimeSpan.FromMinutes(90)));

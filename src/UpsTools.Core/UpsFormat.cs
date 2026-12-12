@@ -8,7 +8,7 @@ public static class UpsFormat
     public static string Watts(double? w) => w is { } v ? $"{v.ToString("0", CultureInfo.CurrentCulture)} W" : "—";
 
     /// <summary>Estimates longer than this are no use (a near-idle load, a UPS's "don't know"): shown as a dash.</summary>
-    public static readonly TimeSpan MaxEstimate = TimeSpan.FromHours(99);
+    public static readonly TimeSpan MaxEstimate = TimeSpan.FromHours(20);
 
     /// <summary>An estimated time left or to full: <see cref="Duration"/>, or a dash when unknown or over <see cref="MaxEstimate"/>.</summary>
     public static string Estimate(TimeSpan? t) => IsShown(t) ? Duration(t!.Value) : "—";

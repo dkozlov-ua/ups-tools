@@ -14,8 +14,9 @@ low, and wake the NAS when the grid comes back.
   the PCs on your network find each other, only one of them connects to each UPS over Bluetooth, and the others read
   it through that one, each with its own scripts and notifications; another PC takes over if that one goes away. UPSes
   another PC is connected to show up in **Add UPS…** (see [Network sharing](#network-sharing)).
-- **Dashboard**: grid status, battery level, charge/discharge rate, estimated time on battery (while charging: the time
-  to a full charge), input and output power, recent activity. A time over 99 hours (a near-idle load) shows as a dash.
+- **Dashboard**: grid status, battery level, charge/discharge rate, estimated time left on battery (shown on battery
+  only; while charging, the time to a full charge instead), input and output power, recent activity. A time over 20
+  hours (a near-idle load) shows as a dash.
   With several UPSes, each has a compact panel of its own: six tiles in a row (two rows of three in a narrow window),
   each detail in a tooltip once it doesn't fit; past about two thirds of the window's height, they scroll. They are
   listed in the order of Configuration → UPSes: drag a UPS by its handle (or Alt+Up / Alt+Down) to reorder.

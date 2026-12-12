@@ -19,7 +19,7 @@ public sealed class DashboardUiTests : IDisposable
         window.HasText("LinkText", "Connected");
         window.HasText("DeviceSubtitle", "Serial SIM0001 · 00:00:00:00:00:01");
         window.HasText("GridValue", "Online");
-        window.HasText("GridDetail", "230.4 V at the UPS input");
+        window.HasText("GridDetail", "230.4 V");
         window.HasText("BatteryValue", "80 %");
         window.HasText("BatteryDetail", "≈ 0.82 kWh of 1.02 kWh stored");
         window.HasText("FlowValue", "+30 W");
@@ -27,7 +27,6 @@ public sealed class DashboardUiTests : IDisposable
         // Charging: the time to full (20 % of 1024 Wh at 30 W) instead of the time on battery.
         window.HasText("TimeCaption", "Time to full charge");
         window.HasText("ChargeTimeValue", "6 h 49 m");
-        window.HasText("ChargeTimeDetail", "At +30 W into the battery");
         window.HasText("InputValue", "150 W");
         window.HasText("OutputValue", "120 W");
         window.HasText("OutputDetail", "AC 120 W · DC — · 229.8 V");
@@ -67,7 +66,6 @@ public sealed class DashboardUiTests : IDisposable
         window.HasText("FlowValue", "−120 W");
         window.HasText("TimeCaption", "Time on battery");
         window.HasText("RuntimeValue", "5 h 00 m"); // 50 % of 1200 Wh at 120 W, the load all along
-        window.HasText("RuntimeDetail", "At 120 W, the average load of the last 5 minutes");
         Ui.Until(() => _app.Runs("lost.ps1") == 1, "the Grid lost script");
         Assert.Equal("ran now", File.ReadAllText(Path.Combine(_app.Work, "lost.ps1.out")).Trim());
         Assert.Contains(window.AllById("ActivityMessage"), m => m.Text() == "Grid lost");

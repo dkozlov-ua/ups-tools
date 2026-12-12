@@ -192,7 +192,7 @@ public sealed class DashboardViewModel : ObservableObject
 
         (GridTone, GridValue, GridDetail) = s.GridPresent switch
         {
-            true => (Tone.Good, "Online", s.AcInputVoltage is { } v ? $"{v:0.0} V at the UPS input" : "Mains power present"),
+            true => (Tone.Good, "Online", s.AcInputVoltage is { } v ? $"{v:0.0} V" : "Mains power present"),
             false => (Tone.Bad, "Lost", "Running on battery"),
             null => (Tone.Neutral, "—", "Unknown"),
         };
@@ -215,34 +215,27 @@ public sealed class DashboardViewModel : ObservableObject
             null => (Tone.Neutral, "—", ""),
             > IdleThresholdW and var w => (Tone.Good, $"+{Watts(w)}", "Charging"),
             < -IdleThresholdW and var w => (Tone.Warning, $"−{Watts(-w)}", "Discharging"),
-            _ => (Tone.Neutral, "0 W", "Idle (battery neither charging nor discharging)"),
+            _ => (Tone.Neutral, "0 W", ""),
         };
 
-        RuntimeValue = UpsFormat.Estimate(s.EstimatedRuntime);
-        RuntimeDetail = s.EstimatedRuntime switch
-        {
-            null => s.TotalOutputW is < 1 ? "No load" : "Not enough data",
-            { } t when t == s.ReportedRuntime && t != s.CalculatedRuntime => "As the UPS itself estimates it",
-            _ => s.AverageOutputW is { } average
-                ? $"At {Watts(average)}, the average load of the last {LoadAverage.DefaultWindow.TotalMinutes:0} minutes"
-                : $"Estimated at the current {Watts(s.TotalOutputW ?? 0)} load",
-        };
+        // The time left only on battery: with the grid there (or unknown), it would only be a "what if".
+        var onBattery = s.GridPresent == false;
+        RuntimeValue = onBattery ? UpsFormat.Estimate(s.EstimatedRuntime) : "—";
+        RuntimeDetail = onBattery && s.EstimatedRuntime is null ? (s.TotalOutputW is < 1 ? "No load" : "Not enough data") : "";
 
         IsCharging = s.IsCharging;
         ChargeTimeValue = UpsFormat.Estimate(s.EstimatedChargeTime);
-        ChargeTimeDetail = s.EstimatedChargeTime switch
-        {
-            null => s.IsCharging ? "Not enough data" : "",
-            { } t when t == s.ReportedChargeTime => "As the UPS itself estimates it",
-            _ => $"At +{Watts(s.BatteryFlowW)} into the battery",
-        };
+        ChargeTimeDetail = s.IsCharging && s.EstimatedChargeTime is null ? "Not enough data" : "";
 
         InputValue = s.TotalInputW is { } input ? Watts(input) : "—";
-        InputDetail = $"AC {Watts(s.AcInputW)} · DC {Watts(s.DcInputW)}";
+        InputDetail = Parts(("AC", s.AcInputW), ("DC", s.DcInputW));
 
         OutputValue = s.TotalOutputW is { } output ? Watts(output) : "—";
-        OutputDetail = $"AC {Watts(s.AcOutputW)} · DC {Watts(s.DcOutputW)}"
-                       + (s.AcOutputVoltage is { } ov ? $" · {ov:0.0} V" : "");
+        OutputDetail = string.Join(" · ", new[]
+        {
+            Parts(("AC", s.AcOutputW), ("DC", s.DcOutputW)),
+            s.AcOutputVoltage is { } ov ? $"{ov:0.0} V" : "",
+        }.Where(p => p.Length > 0));
         UpdateSummary();
     }
 
@@ -260,6 +253,10 @@ public sealed class DashboardViewModel : ObservableObject
         (InputValue, InputDetail) = ("—", "");
         (OutputValue, OutputDetail) = ("—", "");
     }
+
+    /// <summary>"AC 120 W · DC —": each power by its name, leaving out those at 0 W.</summary>
+    private static string Parts(params (string Name, double? W)[] parts) =>
+        string.Join(" · ", parts.Where(p => p.W is not { } w || Math.Round(w) != 0).Select(p => $"{p.Name} {Watts(p.W)}"));
 
     internal static string Watts(double? w) => UpsFormat.Watts(w);
 
