@@ -74,10 +74,28 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE916;" />
-                                <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource RuntimeCaption}" />
+                                <!-- While charging: the time to full, instead of the time on battery. -->
+                                <TextBlock AutomationProperties.AutomationId="TimeCaption">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                            <Setter Property="Text" Value="{DynamicResource RuntimeCaption}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCharging}" Value="True">
+                                                    <Setter Property="Text" Value="{DynamicResource ChargeTimeCaption}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
-                            <TextBlock Style="{DynamicResource IndicatorValue}" Text="{Binding RuntimeValue}" AutomationProperties.AutomationId="RuntimeValue" />
-                            <TextBlock Style="{DynamicResource IndicatorDetail}" Text="{Binding RuntimeDetail}" AutomationProperties.AutomationId="RuntimeDetail" />
+                            <TextBlock Style="{DynamicResource IndicatorValue}" Text="{Binding RuntimeValue}" AutomationProperties.AutomationId="RuntimeValue"
+                                       Visibility="{Binding IsCharging, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <TextBlock Style="{DynamicResource IndicatorDetail}" Text="{Binding RuntimeDetail}" AutomationProperties.AutomationId="RuntimeDetail"
+                                       Visibility="{Binding IsCharging, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <TextBlock Style="{DynamicResource IndicatorValue}" Text="{Binding ChargeTimeValue}" AutomationProperties.AutomationId="ChargeTimeValue"
+                                       Visibility="{Binding IsCharging, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Style="{DynamicResource IndicatorDetail}" Text="{Binding ChargeTimeDetail}" AutomationProperties.AutomationId="ChargeTimeDetail"
+                                       Visibility="{Binding IsCharging, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </Border>
 
@@ -124,6 +142,7 @@
                 <sys:String x:Key="BatteryCaption">Battery</sys:String>
                 <sys:String x:Key="FlowCaption">Charge / discharge rate</sys:String>
                 <sys:String x:Key="RuntimeCaption">Time on battery</sys:String>
+                <sys:String x:Key="ChargeTimeCaption">Time to full charge</sys:String>
                 <sys:String x:Key="InputCaption">Input power</sys:String>
                 <sys:String x:Key="OutputCaption">Output power (load)</sys:String>
                 <Thickness x:Key="PanelHeaderMargin">6,0,6,6</Thickness>
@@ -153,6 +172,7 @@
                     <sys:String x:Key="BatteryCaption">Battery</sys:String>
                     <sys:String x:Key="FlowCaption">Charge rate</sys:String>
                     <sys:String x:Key="RuntimeCaption">Time left</sys:String>
+                    <sys:String x:Key="ChargeTimeCaption">Time to full</sys:String>
                     <sys:String x:Key="InputCaption">Input</sys:String>
                     <sys:String x:Key="OutputCaption">Load</sys:String>
                     <Thickness x:Key="PanelHeaderMargin">6,0,6,2</Thickness>

@@ -88,7 +88,7 @@ public sealed class AppController : ObservableObject
     /// <summary>What this PC shares: the UPSes it is connected to itself, with their latest readings.</summary>
     public SharingHub Hub { get; } = new();
 
-    /// <summary>The paired UPSes, in the order they were paired.</summary>
+    /// <summary>The paired UPSes, in the user's order (<see cref="Move"/>); new ones go last.</summary>
     public ObservableCollection<UpsUnit> Upses { get; } = [];
 
     public bool HasUps => Upses.Count > 0;
@@ -437,6 +437,23 @@ public sealed class AppController : ObservableObject
         Selected = unit;
         StartMonitoring();
         return unit;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="unit"/> to position <paramref name="to"/> (clamped to the list): the dashboard, the UPS
+    /// picker, Configuration and the tray's tooltip list the UPSes in this order.
+    /// </summary>
+    public void Move(UpsUnit unit, int to)
+    {
+        var from = Upses.IndexOf(unit);
+        to = Math.Clamp(to, 0, Upses.Count - 1);
+        if (from < 0 || from == to) return;
+
+        Upses.Move(from, to);
+        Settings.Upses.RemoveAt(from);
+        Settings.Upses.Insert(to, unit.Settings);
+        Save();
+        UpdateTray();
     }
 
     /// <summary>The UPS paired as <paramref name="device"/> (the same driver and address), if any.</summary>

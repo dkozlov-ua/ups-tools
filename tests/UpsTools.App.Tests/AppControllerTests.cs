@@ -918,6 +918,29 @@ public sealed class AppControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Reordering_the_upses_reorders_the_tray_and_is_saved()
+    {
+        var (second, settings) = Second();
+        var controller = await Start(others: settings);
+        _ups.Answer(true, 80);
+        second.Answer(FakeUps.Status(true, 50, output: 60));
+        await UiUntil(() => controller.Upses.All(u => u.Dashboard.Link == LinkStatus.Online), "both readings");
+        var selected = await Ui(() => controller.Selected);
+
+        await UiThread.Run(() => controller.Move(controller.Upses[1], 0));
+
+        Assert.Equal(["Office", "Bluetti EL100V2"], await Ui(() => controller.Upses.Select(u => u.Title).ToList()));
+        Assert.Equal(selected, await Ui(() => controller.Selected)); // the window keeps showing the same one
+        Assert.Equal("Office: Grid online · 50 % · 60 W load\nBluetti EL100V2: Grid online · 80 % · 120 W load", _tray.Current.Status);
+        Assert.Equal(["Office", null], new SettingsStore(_log, _folder.Path).Load().Upses.Select(u => u.Label).ToList());
+
+        // Past either end, it stays at that end.
+        await UiThread.Run(() => controller.Move(controller.Upses[0], -1));
+        await UiThread.Run(() => controller.Move(controller.Upses[1], 5));
+        Assert.Equal(["Office", "Bluetti EL100V2"], await Ui(() => controller.Upses.Select(u => u.Title).ToList()));
+    }
+
+    [Fact]
     public async Task A_ups_left_out_of_the_tooltip_still_colours_the_icon()
     {
         var (second, settings) = Second(seed: s => s.ShowInTray = false);

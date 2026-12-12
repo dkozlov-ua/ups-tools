@@ -92,12 +92,13 @@ public class ModbusAndParserTests
         Assert.False(status.GridPresent);
         Assert.Equal(75, status.BatteryPercent);
         Assert.Equal(-157, status.BatteryFlowW);
-        // Register 104 says 42 minutes; the runtime comes from 75 % of 1024 Wh at 157 W instead.
-        Assert.Equal(1024 * 0.75 / 157, status.EstimatedRuntime!.Value.TotalHours, 3);
+        // Register 104 says 42 minutes, less than 75 % of 1024 Wh lasts at 157 W (4.9 h): the UPS's own wins.
+        Assert.Equal(TimeSpan.FromMinutes(42), status.ReportedRuntime);
+        Assert.Equal(TimeSpan.FromMinutes(42), status.EstimatedRuntime);
     }
 
     [Fact]
-    public void The_upss_own_runtime_estimate_is_ignored()
+    public void The_upss_own_runtime_estimate_loses_when_it_is_longer()
     {
         // Seen on a real Elite 100 V2 (2026-11-05): 98 %, 223 W out, register 104 = 405 (minutes; 6 h 45 m).
         var model = BluettiModels.FromName("EL100V2")!;
@@ -110,7 +111,34 @@ public class ModbusAndParserTests
 
         var status = BluettiStatusParser.Parse(model, blocks, DateTimeOffset.UnixEpoch);
 
+        Assert.Equal(TimeSpan.FromMinutes(405), status.ReportedRuntime);
         Assert.Equal(1024 * 0.98 / 223, status.EstimatedRuntime!.Value.TotalHours, 3); // ≈ 4.5 h
+    }
+
+    [Fact]
+    public void Register_104_is_read_only_while_the_battery_is_drained()
+    {
+        // The real dump: on the grid, 100 %, register 104 = 5994 (≈ 100 h); what it counts while charging isn't known.
+        var model = BluettiModels.FromName("EL100V2")!;
+        Assert.Null(BluettiStatusParser.Parse(model, RealEl100V2OnGrid, DateTimeOffset.UnixEpoch).ReportedRuntime);
+    }
+
+    [Fact]
+    public void Register_104_is_read_in_the_models_unit_and_not_for_models_without_one()
+    {
+        var blocks = new Dictionary<RegisterBlock, byte[]>(RealEl100V2OnGrid)
+        {
+            [new(102, 18)] = Hex("0032000000140014" + new string('0', 56)), // 50 %, register 104 = 20
+            [new(140, 8)] = Hex("00000000006400000000000000000000"),          // 100 W AC out, nothing in
+            [new(1314, 2)] = Hex("00000000"),
+        };
+
+        Assert.Equal(TimeSpan.FromHours(2), Parse("AC70").ReportedRuntime); // 0.1 h
+        Assert.Equal(TimeSpan.FromHours(2), Parse("AC70").EstimatedRuntime); // no capacity known: the UPS's own
+        Assert.Null(Parse("AC180").ReportedRuntime);
+        Assert.Null(Parse("AC180").EstimatedRuntime);
+
+        Core.UpsStatus Parse(string name) => BluettiStatusParser.Parse(BluettiModels.FromName(name)!, blocks, DateTimeOffset.UnixEpoch);
     }
 
     [Theory]

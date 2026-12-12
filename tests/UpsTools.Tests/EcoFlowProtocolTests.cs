@@ -147,6 +147,25 @@ public class EcoFlowProtocolTests
     }
 
     [Fact]
+    public void The_reported_times_to_empty_and_to_full_are_read_in_minutes()
+    {
+        var fields = new ProtoFields();
+        fields.Merge([
+            .. Float(EcoFlowStatusParser.CmsBattSoc, 50),
+            .. ProtoFields.EncodeVarint(EcoFlowStatusParser.CmsDsgRemTime, 95),
+            .. ProtoFields.EncodeVarint(EcoFlowStatusParser.CmsChgRemTime, 0), // not charging: doesn't know
+        ]);
+
+        var status = EcoFlowStatusParser.Parse(River3Plus, "R631X", fields, DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(TimeSpan.FromMinutes(95), status.ReportedRuntime);
+        Assert.Null(status.ReportedChargeTime);
+
+        fields.Merge([.. ProtoFields.EncodeVarint(EcoFlowStatusParser.CmsChgRemTime, 47)]);
+        Assert.Equal(TimeSpan.FromMinutes(47), EcoFlowStatusParser.Parse(River3Plus, "R631X", fields, DateTimeOffset.UnixEpoch).ReportedChargeTime);
+    }
+
+    [Fact]
     public void An_extra_battery_adds_its_capacity()
     {
         // As a real River 3 Plus with its Smart Extra Battery sends them (2026-11-07): plugged in, serial, empty second slot.

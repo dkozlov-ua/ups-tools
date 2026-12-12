@@ -14,7 +14,7 @@
                         <TextBlock Text="UPSes" Style="{StaticResource CardTitle}" />
                     </DockPanel>
                     <TextBlock Style="{StaticResource Detail}" Margin="0,2,0,0"
-                               Text="Each UPS is monitored at the same time as the others, with its own scripts, event limits and notifications." />
+                               Text="Each UPS is monitored at the same time as the others, with its own scripts, event limits and notifications. With several, the dashboard, the UPS picker and the tray list them in this order: drag a UPS by its handle (or Alt+Up / Alt+Down) to reorder." />
 
                     <DockPanel Margin="0,12,0,0" Visibility="{Binding HasUps, Converter={StaticResource InverseBoolToVisibility}}">
                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="22" Margin="2,0,14,0" Text="&#xE702;" />
@@ -25,14 +25,35 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <ItemsControl ItemsSource="{Binding Upses}" AutomationProperties.AutomationId="PairedUpses">
+                    <ItemsControl ItemsSource="{Binding Upses}" AutomationProperties.AutomationId="PairedUpses"
+                                  AllowDrop="True" PreviewDragOver="Upses_PreviewDragOver" PreviewDrop="Upses_PreviewDrop"
+                                  DragLeave="Upses_DragLeave">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel Margin="0,12,0,0">
+                                <!-- Named so drag and drop can find the row under the mouse. -->
+                                <DockPanel x:Name="UpsRow" Margin="0,6,0,0" Background="Transparent" KeyDown="UpsRow_KeyDown">
+                                    <DockPanel.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Move up" Click="MoveUpsUp_Click" InputGestureText="Alt+Up" />
+                                            <MenuItem Header="Move down" Click="MoveUpsDown_Click" InputGestureText="Alt+Down" />
+                                        </ContextMenu>
+                                    </DockPanel.ContextMenu>
+                                    <Border x:Name="UpsGrip" DockPanel.Dock="Left" Background="Transparent" Cursor="SizeAll"
+                                            Padding="2,0,8,0" Focusable="True"
+                                            FocusVisualStyle="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}"
+                                            ToolTip="Drag to change the order (or Alt+Up / Alt+Down)"
+                                            AutomationProperties.Name="{Binding Title, StringFormat=Reorder {0}}"
+                                            Visibility="{Binding DataContext.HasSeveral, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}"
+                                            PreviewMouseLeftButtonDown="UpsGrip_PreviewMouseLeftButtonDown"
+                                            PreviewMouseLeftButtonUp="UpsGrip_PreviewMouseLeftButtonUp"
+                                            PreviewMouseMove="UpsGrip_PreviewMouseMove">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE76F;" FontSize="14" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" AutomationProperties.AutomationId="UpsGrip" />
+                                    </Border>
                                     <Button DockPanel.Dock="Right" Content="Forget" Click="Forget_Click" VerticalAlignment="Center"
                                             AutomationProperties.Name="{Binding Title, StringFormat=Forget {0}}" />
                                     <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="22" Margin="2,0,14,0" Text="&#xE702;" />
-                                    <StackPanel>
+                                    <StackPanel Margin="0,6">
                                         <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}" AutomationProperties.AutomationId="PairedTitle" />
                                         <TextBlock Text="{Binding Configuration.Detail}" Style="{StaticResource Detail}" Margin="0,2,0,0"
                                                    AutomationProperties.AutomationId="PairedDetail" />

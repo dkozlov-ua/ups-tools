@@ -14,9 +14,11 @@ low, and wake the NAS when the grid comes back.
   the PCs on your network find each other, only one of them connects to each UPS over Bluetooth, and the others read
   it through that one, each with its own scripts and notifications; another PC takes over if that one goes away. UPSes
   another PC is connected to show up in **Add UPS…** (see [Network sharing](#network-sharing)).
-- **Dashboard**: grid status, battery level, charge/discharge rate, estimated time on battery, input and output power, recent activity.
+- **Dashboard**: grid status, battery level, charge/discharge rate, estimated time on battery (while charging: the time
+  to a full charge), input and output power, recent activity. A time over 99 hours (a near-idle load) shows as a dash.
   With several UPSes, each has a compact panel of its own: six tiles in a row (two rows of three in a narrow window),
-  each detail in a tooltip once it doesn't fit; past about two thirds of the window's height, they scroll.
+  each detail in a tooltip once it doesn't fit; past about two thirds of the window's height, they scroll. They are
+  listed in the order of Configuration → UPSes: drag a UPS by its handle (or Alt+Up / Alt+Down) to reorder.
 - **History**: a chart of each UPS's charge and load over the last 6 hours, 24 hours or 7 days, with the outages
   shaded, the stretches without readings greyed and the events marked; pointing at it shows the reading there. Each
   PC keeps a point a minute for 7 days, also of a UPS it reads through another one.
@@ -70,9 +72,13 @@ low, and wake the NAS when the grid comes back.
 
 Events fire on transitions only. The first reading after start-up is a baseline, so starting the app during an outage
 does not fire "Grid lost". *Battery low* is the exception: started on battery with the battery already low, it fires on
-the first reading. The time left is the stored energy divided by the average load of the last 5 minutes (the UPS's own
-estimate isn't used: it runs far longer than the battery can last), and it has to be at or below the limit in two
-readings in a row.
+the first reading. The time left is the stored energy divided by the average load of the last 5 minutes, or the
+UPS's own estimate when that is shorter (an EcoFlow River 3 reports one; a Bluetti Elite 100 V2's runs far longer than
+its battery can last), and it has to be at or below the limit in two readings in a row.
+
+The time to a full charge is the UPS's own estimate when it reports one (an EcoFlow River 3 does), otherwise the
+energy still to store divided by the power going into the battery; it doesn't allow for charging slowing down near
+full.
 
 With a *Grid lost grace period* (Configuration → Events), a blip shorter than it fires nothing: no scripts, no
 notification, only a line in the log. Once the grace period is over, *Grid lost* fires, and the outage (in *Grid
@@ -148,7 +154,7 @@ sharing off connects over Bluetooth regardless, so turn it on on every PC that h
 ## Android
 
 The Android app (Android 8.0 or later) monitors UPSes as the Windows app does, without the scripts: the dashboard
-(every UPS, with the same readings), a notification for each event (with the same texts, the same event limits and
+(every UPS, with the same readings, in the order set with ▲ and ▼ in Settings → UPSes), a notification for each event (with the same texts, the same event limits and
 the same choice of which events notify), and network sharing. Tested with an EcoFlow River 3 Plus on a Samsung
 Galaxy S22 (Android 16).
 
@@ -247,7 +253,7 @@ doesn't report, or that doesn't apply, isn't set.
 | `UPS_GRID` | `1` with mains power at the UPS input, `0` on battery |
 | `UPS_REACHABLE` | `1` while the UPS answers, `0` when it is unreachable (the readings are then its last ones) |
 | `UPS_BATTERY_PERCENT` | Charge, e.g. `87` |
-| `UPS_RUNTIME_MINUTES` | Estimated minutes left on battery at the average load of the last 5 minutes |
+| `UPS_RUNTIME_MINUTES` | Estimated minutes left on battery at the average load of the last 5 minutes, or the UPS's own estimate when shorter |
 | `UPS_LOAD_W` | Output power in watts |
 | `UPS_OUTAGE_SECONDS` | For *Grid restored*, how long the outage lasted; on battery, how long it has lasted so far |
 | `UPS_NAME` | The UPS's name in UPS Tools: the one you gave it, or its brand and model, e.g. `Bluetti EL100V2` |

@@ -81,6 +81,35 @@ public sealed class MultipleUpsUiTests : IDisposable
     }
 
     [Fact]
+    public void The_upses_are_reordered_with_alt_arrows_or_by_dragging_and_the_dashboard_follows()
+    {
+        _app.SimulateSecond(new { GridPresent = true, BatteryPercent = 40, Serial = "SIM0002", AcOutputW = 60 });
+        _app.Seed(second: true, editSecond: s => s["Label"] = "Office");
+        _app.Start();
+        var window = _app.Tab("Configuration");
+        Ui.Until(() => Titles().SequenceEqual(["Bluetti Simulator", "Office"]), "both in the list");
+
+        // Alt+Up on the second one's row.
+        window.ByName("Forget Office").SetFocus();
+        Input.Keys(Input.Alt, Input.Up);
+        Ui.Until(() => Titles().SequenceEqual(["Office", "Bluetti Simulator"]), "the list to follow");
+        Ui.Until(() => (string?)_app.Ups(0)["Label"] == "Office", "the order to be saved");
+        window.HasText("UpsSettingsTitle", "Bluetti Simulator"); // the UPS picked stays picked
+
+        // Dragging the first one by its handle on to the lower half of the second one puts it back.
+        var detail = Ui.WaitFor(() => window.AllById("PairedDetail").Where(e => !e.Current.IsOffscreen).ElementAtOrDefault(1), "the second row");
+        Input.Drag(window.AllById("UpsGrip")[0].Centre(), detail.Centre());
+        Ui.Until(() => (string?)_app.Ups(1)["Label"] == "Office", "the new order to be saved");
+        Ui.Until(() => Titles().SequenceEqual(["Bluetti Simulator", "Office"]), "the list to follow");
+
+        // The dashboard lists them in that order too.
+        var panels = _app.Tab("Dashboard").ById("UpsPanels");
+        Ui.Until(() => panels.AllById("DeviceTitle").Select(t => t.Text()).SequenceEqual(["Bluetti Simulator", "Office"]), "the dashboard");
+
+        List<string> Titles() => window.AllById("PairedTitle").Select(e => e.Text()).Where(t => t is "Bluetti Simulator" or "Office").ToList();
+    }
+
+    [Fact]
     public void A_second_ups_is_added_from_configuration_and_named()
     {
         _app.SimulateSecond(new { GridPresent = true, BatteryPercent = 40 });

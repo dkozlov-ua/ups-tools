@@ -111,7 +111,8 @@ public sealed class UpsWidget : AppWidgetProvider
             var load = d.OutputValue == "—" ? null : $"{d.OutputValue} load";
             var detail = d.Link == LinkStatus.Unreachable ? (d.LastUpdated.Length > 0 ? $"Last reading: {d.LastUpdated["Updated ".Length..]}" : "No reading yet")
                 : grid == false ? Join(load, d.RuntimeValue == "—" ? null : $"{d.RuntimeValue} left")
-                : Join(load, d.FlowTone == Tone.Good ? $"charging {d.FlowValue}" : null);
+                : Join(load, d.FlowTone == Tone.Good ? $"charging {d.FlowValue}" : null,
+                    d.IsCharging && d.ChargeTimeValue != "—" ? $"full in {d.ChargeTimeValue}" : null);
             return new(words, Notifier.ColorOf(state), state, percent, detail);
         }
 

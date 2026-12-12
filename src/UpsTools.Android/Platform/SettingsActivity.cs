@@ -31,6 +31,22 @@ public sealed class SettingsActivity : ScreenActivity
         base.OnPause();
     }
 
+    /// <summary>A ▲ or ▼ that moves the UPS at <paramref name="index"/> by <paramref name="by"/>; off at either end.</summary>
+    private Button MoveButton(UpsUnit unit, int index, int by, string arrow, string direction)
+    {
+        var button = Ui.Button(this, arrow, () =>
+        {
+            Controller.Move(unit, index + by);
+            Rebuild();
+        });
+        button.ContentDescription = $"Move {unit.Title} {direction}";
+        button.Enabled = index + by >= 0 && index + by < Controller.Upses.Count;
+        button.Alpha = button.Enabled ? 1f : 0.3f;
+        button.SetMinWidth(0);
+        button.SetMinimumWidth(Ui.Dp(this, 44));
+        return button;
+    }
+
     protected override void Build(LinearLayout content)
     {
         var settings = Controller.Settings;
@@ -39,16 +55,28 @@ public sealed class SettingsActivity : ScreenActivity
         content.AddView(Ui.Heading(this, "UPSes"));
         var upses = Ui.Card(this, 4);
         if (Controller.Upses.Count == 0) upses.AddView(Ui.Text(this, "No UPS paired.", 14, secondary: true));
-        foreach (var unit in Controller.Upses)
+        for (var i = 0; i < Controller.Upses.Count; i++)
         {
-            var row = Ui.Column(this, 2);
-            row.SetPadding(0, Ui.Dp(this, 6), 0, Ui.Dp(this, 6));
-            row.AddView(Ui.Text(this, unit.Title, 16, bold: true));
-            row.AddView(Ui.Text(this, $"{unit.Device.Name} · {unit.Device.Address} · {unit.Route}", 12, secondary: true));
-            row.Clickable = true;
-            row.Click += (_, _) => StartActivity(new Intent(this, typeof(UpsSettingsActivity)).PutExtra(UpsSettingsActivity.ExtraId, unit.Settings.Id));
+            var unit = Controller.Upses[i];
+            var text = Ui.Column(this, 2);
+            text.SetPadding(0, Ui.Dp(this, 6), 0, Ui.Dp(this, 6));
+            text.AddView(Ui.Text(this, unit.Title, 16, bold: true));
+            text.AddView(Ui.Text(this, $"{unit.Device.Name} · {unit.Device.Address} · {unit.Route}", 12, secondary: true));
+            text.Clickable = true;
+            text.Click += (_, _) => StartActivity(new Intent(this, typeof(UpsSettingsActivity)).PutExtra(UpsSettingsActivity.ExtraId, unit.Settings.Id));
+
+            var row = Ui.Row(this, 0);
+            row.AddView(text, Ui.Weight());
+            if (Controller.HasSeveral)
+            {
+                row.AddView(MoveButton(unit, i, -1, "▲", "up"));
+                row.AddView(MoveButton(unit, i, +1, "▼", "down"));
+            }
             upses.AddView(row, Ui.Match());
         }
+        if (Controller.HasSeveral)
+            upses.AddView(Ui.Text(this, "The dashboard, the status notification and the widgets list the UPSes in this order: ▲ and ▼ change it.",
+                13, secondary: true));
         upses.AddView(Ui.Button(this, "Add UPS…", () => StartActivity(typeof(PairActivity))));
         upses.AddView(Ui.Text(this,
             "A UPS accepts one Bluetooth connection at a time. While UPS Tools is connected to it, its own app can only reach it over Wi-Fi. " +

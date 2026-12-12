@@ -9,6 +9,8 @@ internal static class EcoFlowStatusParser
     internal const int CmsBattSoc = 262;        // float %, all batteries
     internal const int BmsBattSoc = 242;        // float %, the built-in battery
     internal const int CmsBattFullEnergy = 462; // uint32 Wh, all batteries; not sent by a River 3 Plus
+    internal const int CmsDsgRemTime = 268;     // uint32 minutes to empty, all batteries
+    internal const int CmsChgRemTime = 269;     // uint32 minutes to full, all batteries
 
     // Extra batteries (a River 3 Plus takes one): plugged in, and serial number
     internal const int ExtraBatteryFlag = 426;
@@ -71,6 +73,8 @@ internal static class EcoFlowStatusParser
             DcInputW = Abs(fields.Double(PowGetPv)),
             AcOutputW = Abs(fields.Double(PowGetAcOut)),
             DcOutputW = dcOut.Count > 0 ? dcOut.Sum() : null,
+            ReportedRuntime = Minutes(fields.Integer(CmsDsgRemTime)),
+            ReportedChargeTime = Minutes(fields.Integer(CmsChgRemTime)),
         };
     }
 
@@ -85,6 +89,9 @@ internal static class EcoFlowStatusParser
         }
         return total;
     }
+
+    /// <summary>A time in minutes; 0 means the device doesn't know.</summary>
+    private static TimeSpan? Minutes(long? value) => value is { } m and > 0 ? TimeSpan.FromMinutes(m) : null;
 
     private static double? Abs(double? value) => value is { } v ? Math.Round(Math.Abs(v), 1) : null;
 }

@@ -55,6 +55,71 @@ public class UpsModelTests
         Assert.Null(status.EstimatedRuntime);
     }
 
+    [Theory]
+    [InlineData(null, 5.0)]       // the UPS doesn't say: the calculated one
+    [InlineData(3.0, 3.0)]        // the UPS says less: its own
+    [InlineData(400.0, 5.0)]      // the UPS says far more (as the Elite 100 V2 does): the calculated one
+    public void Runtime_is_the_shorter_of_the_calculated_and_the_reported_one(double? reportedHours, double expectedHours)
+    {
+        var status = Status with
+        {
+            BatteryPercent = 50, CapacityWh = 1000, AcOutputW = 100,
+            ReportedRuntime = reportedHours is { } h ? TimeSpan.FromHours(h) : null,
+        };
+        Assert.Equal(TimeSpan.FromHours(expectedHours), status.EstimatedRuntime);
+    }
+
+    [Fact]
+    public void Runtime_is_the_reported_one_when_it_cant_be_calculated()
+    {
+        // No capacity known (an untested Bluetti model): the UPS's own estimate.
+        var status = Status with { BatteryPercent = 50, AcOutputW = 100, ReportedRuntime = TimeSpan.FromMinutes(42) };
+        Assert.Equal(TimeSpan.FromMinutes(42), status.EstimatedRuntime);
+    }
+
+    [Fact]
+    public void Charge_time_is_the_energy_still_to_store_over_the_power_into_the_battery()
+    {
+        var status = Status with { BatteryPercent = 60, CapacityWh = 1000, AcInputW = 300, AcOutputW = 100 };
+        Assert.True(status.IsCharging);
+        Assert.Equal(TimeSpan.FromHours(2), status.EstimatedChargeTime); // 400 Wh at 200 W
+    }
+
+    [Fact]
+    public void Charge_time_is_the_upss_own_when_it_reports_one()
+    {
+        var status = Status with
+        {
+            BatteryPercent = 60, CapacityWh = 1000, AcInputW = 300, AcOutputW = 100, ReportedChargeTime = TimeSpan.FromMinutes(150),
+        };
+        Assert.Equal(TimeSpan.FromMinutes(150), status.EstimatedChargeTime);
+    }
+
+    [Theory]
+    [InlineData(60, 0.0, 100.0)] // discharging
+    [InlineData(60, 103.0, 100.0)] // idle: conversion losses only
+    [InlineData(100, 300.0, 100.0)] // full
+    public void There_is_no_charge_time_unless_charging(int soc, double input, double output)
+    {
+        var status = Status with
+        {
+            BatteryPercent = soc, CapacityWh = 1000, AcInputW = input, AcOutputW = output,
+            ReportedChargeTime = TimeSpan.FromMinutes(30),
+        };
+        Assert.False(status.IsCharging);
+        Assert.Null(status.EstimatedChargeTime);
+    }
+
+    [Fact]
+    public void Estimates_too_long_to_mean_anything_show_as_a_dash()
+    {
+        Assert.Equal("—", UpsFormat.Estimate(null));
+        Assert.Equal("99 h 00 m", UpsFormat.Estimate(UpsFormat.MaxEstimate));
+        Assert.Equal("—", UpsFormat.Estimate(UpsFormat.MaxEstimate + TimeSpan.FromMinutes(1)));
+        Assert.Equal("—", UpsFormat.Estimate(TimeSpan.FromHours(500)));
+        Assert.Equal("1 h 30 m", UpsFormat.Estimate(TimeSpan.FromMinutes(90)));
+    }
+
     [Fact]
     public void Formats_watts_and_durations()
     {

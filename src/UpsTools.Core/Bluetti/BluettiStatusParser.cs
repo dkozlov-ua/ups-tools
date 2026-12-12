@@ -12,6 +12,7 @@ internal readonly record struct RegisterBlock(ushort Start, ushort Count)
 internal static class BluettiStatusParser
 {
     private const ushort SocReg = 102;
+    private const ushort TimeLeftReg = 104;  // the device's own estimate, in BluettiModel.RuntimeMinutesPerUnit
     private const ushort ModelReg = 110;     // 6 registers, ASCII with bytes swapped per register
     private const ushort SerialReg = 116;    // 4 registers, least-significant word first
     private const ushort DcOutputReg = 140;
@@ -57,6 +58,14 @@ internal static class BluettiStatusParser
             : acInputW is { } p ? p > 0 : null;
 
         var soc = Reg(SocReg);
+        double? dcInputW = Reg(DcInputReg), acOutputW = Reg(AcOutputReg), dcOutputW = Reg(DcOutputReg);
+
+        // What register 104 counts while charging isn't known (it may be the time to full), so it is read only while
+        // the battery is being drained.
+        var draining = (acOutputW ?? 0) + (dcOutputW ?? 0) > (acInputW ?? 0) + (dcInputW ?? 0);
+        TimeSpan? reported = draining && model.RuntimeMinutesPerUnit is { } unit && Reg(TimeLeftReg) is { } left and > 0
+            ? TimeSpan.FromMinutes(left * unit)
+            : null;
 
         return new UpsStatus
         {
@@ -69,9 +78,10 @@ internal static class BluettiStatusParser
             AcInputVoltage = acInputVoltage,
             AcOutputVoltage = model.HasAcInputVoltage ? Reg(AcOutputVoltageReg) / 10.0 : null,
             AcInputW = acInputW,
-            DcInputW = Reg(DcInputReg),
-            AcOutputW = Reg(AcOutputReg),
-            DcOutputW = Reg(DcOutputReg),
+            DcInputW = dcInputW,
+            AcOutputW = acOutputW,
+            DcOutputW = dcOutputW,
+            ReportedRuntime = reported,
         };
     }
 

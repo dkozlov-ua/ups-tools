@@ -188,7 +188,8 @@ public sealed class MainActivity : ScreenActivity
         AddTile(tiles, "Grid", d.GridValue, d.GridDetail, d.GridTone);
         AddTile(tiles, "Battery", d.BatteryValue, d.BatteryDetail, d.BatteryTone, d.BatteryValue == "—" ? null : d.BatteryPercent);
         AddTile(tiles, "Charge rate", d.FlowValue, d.FlowDetail, d.FlowTone);
-        AddTile(tiles, "Time left", d.RuntimeValue, d.RuntimeDetail, Tone.Neutral);
+        if (d.IsCharging) AddTile(tiles, "Time to full", d.ChargeTimeValue, d.ChargeTimeDetail, Tone.Neutral);
+        else AddTile(tiles, "Time left", d.RuntimeValue, d.RuntimeDetail, Tone.Neutral);
         AddTile(tiles, "Input", d.InputValue, d.InputDetail, Tone.Neutral);
         AddTile(tiles, "Load", d.OutputValue, d.OutputDetail, Tone.Neutral);
         tiles.Alpha = d.IsStale || !MonitorService.Running ? 0.55f : 1f;

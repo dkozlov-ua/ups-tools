@@ -101,7 +101,7 @@ public sealed record UpsNotice(UpsEventKind Kind, NoticeTone Tone, string Title,
 
     private static string? Runtime(UpsStatus? status)
     {
-        if (status?.EstimatedRuntime is not { } runtime) return null;
+        if (status?.EstimatedRuntime is not { } runtime || !UpsFormat.IsShown(runtime)) return null;
         var left = $"about {UpsFormat.Duration(runtime)} left";
         return status.RuntimeLoadW is { } load ? $"{left} at {UpsFormat.Watts(load)}" : left;
     }

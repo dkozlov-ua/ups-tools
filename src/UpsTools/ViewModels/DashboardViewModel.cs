@@ -37,7 +37,7 @@ public sealed class ActivityFeed : ObservableCollection<LogEntry>
 /// <summary>One UPS's readings, as the dashboard shows them.</summary>
 public sealed class DashboardViewModel : ObservableObject
 {
-    private const double IdleThresholdW = 5;
+    private const double IdleThresholdW = UpsStatus.ChargingThresholdW;
     private bool? _grid;
 
     public string DeviceTitle { get; private set => Set(ref field, value); } = "No UPS paired";
@@ -62,8 +62,16 @@ public sealed class DashboardViewModel : ObservableObject
     public string FlowValue { get; private set => Set(ref field, value); } = "—";
     public string FlowDetail { get; private set => Set(ref field, value); } = "";
 
+    /// <summary>How long the battery would last (<see cref="UpsStatus.EstimatedRuntime"/>), charging or not.</summary>
     public string RuntimeValue { get; private set => Set(ref field, value); } = "—";
     public string RuntimeDetail { get; private set => Set(ref field, value); } = "";
+
+    /// <summary>The battery is charging: the time tile shows <see cref="ChargeTimeValue"/> instead of <see cref="RuntimeValue"/>.</summary>
+    public bool IsCharging { get; private set => Set(ref field, value); }
+
+    /// <summary>While <see cref="IsCharging"/>, how long until the battery is full (<see cref="UpsStatus.EstimatedChargeTime"/>).</summary>
+    public string ChargeTimeValue { get; private set => Set(ref field, value); } = "—";
+    public string ChargeTimeDetail { get; private set => Set(ref field, value); } = "";
 
     public string InputValue { get; private set => Set(ref field, value); } = "—";
     public string InputDetail { get; private set => Set(ref field, value); } = "";
@@ -210,18 +218,24 @@ public sealed class DashboardViewModel : ObservableObject
             _ => (Tone.Neutral, "0 W", "Idle (battery neither charging nor discharging)"),
         };
 
-        if (s.EstimatedRuntime is { } runtime)
+        RuntimeValue = UpsFormat.Estimate(s.EstimatedRuntime);
+        RuntimeDetail = s.EstimatedRuntime switch
         {
-            RuntimeValue = Duration(runtime);
-            RuntimeDetail = s.AverageOutputW is { } average
+            null => s.TotalOutputW is < 1 ? "No load" : "Not enough data",
+            { } t when t == s.ReportedRuntime && t != s.CalculatedRuntime => "As the UPS itself estimates it",
+            _ => s.AverageOutputW is { } average
                 ? $"At {Watts(average)}, the average load of the last {LoadAverage.DefaultWindow.TotalMinutes:0} minutes"
-                : $"Estimated at the current {Watts(s.TotalOutputW ?? 0)} load";
-        }
-        else
+                : $"Estimated at the current {Watts(s.TotalOutputW ?? 0)} load",
+        };
+
+        IsCharging = s.IsCharging;
+        ChargeTimeValue = UpsFormat.Estimate(s.EstimatedChargeTime);
+        ChargeTimeDetail = s.EstimatedChargeTime switch
         {
-            RuntimeValue = "—";
-            RuntimeDetail = s.TotalOutputW is < 1 ? "No load" : "Not enough data";
-        }
+            null => s.IsCharging ? "Not enough data" : "",
+            { } t when t == s.ReportedChargeTime => "As the UPS itself estimates it",
+            _ => $"At +{Watts(s.BatteryFlowW)} into the battery",
+        };
 
         InputValue = s.TotalInputW is { } input ? Watts(input) : "—";
         InputDetail = $"AC {Watts(s.AcInputW)} · DC {Watts(s.DcInputW)}";
@@ -242,6 +256,7 @@ public sealed class DashboardViewModel : ObservableObject
         (BatteryTone, BatteryPercent, BatteryValue, BatteryDetail) = (Tone.Neutral, 0, "—", "");
         (FlowTone, FlowValue, FlowDetail) = (Tone.Neutral, "—", "");
         (RuntimeValue, RuntimeDetail) = ("—", "");
+        (IsCharging, ChargeTimeValue, ChargeTimeDetail) = (false, "—", "");
         (InputValue, InputDetail) = ("—", "");
         (OutputValue, OutputDetail) = ("—", "");
     }

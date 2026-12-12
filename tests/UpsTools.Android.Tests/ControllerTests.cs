@@ -145,6 +145,29 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Reordering_the_upses_reorders_the_status_and_is_saved()
+    {
+        var second = FakeUps.Paired with { Address = "00:11:22:33:44:66", Name = "FAKE456" };
+        var settings = OneUps();
+        settings.Upses.Add(new UpsSettings { Device = second, Label = "Rack" });
+        var controller = await Start(settings);
+        var changes = 0;
+        controller.Changed += () => changes++;
+
+        await _ui.Run(() => controller.Move(controller.Upses[1], 0));
+
+        Assert.Equal(["Rack", "Bluetti EL100V2"], await _ui.Run(() => controller.Upses.Select(u => u.Title).ToList()));
+        Assert.StartsWith("Rack: ", (await _ui.Run(() => controller.Status)).Lines[0]);
+        Assert.Equal(["Rack", null], new SettingsStore(new AppLog(_folder.Path), _folder.Path).Load().Upses.Select(u => u.Label).ToList());
+        Assert.True(changes > 0);
+
+        // Past either end, it stays at that end.
+        await _ui.Run(() => controller.Move(controller.Upses[0], -1));
+        await _ui.Run(() => controller.Move(controller.Upses[1], 5));
+        Assert.Equal(["Rack", "Bluetti EL100V2"], await _ui.Run(() => controller.Upses.Select(u => u.Title).ToList()));
+    }
+
+    [Fact]
     public async Task Forgetting_the_ups_stops_it_and_removes_it_from_the_settings()
     {
         var controller = await Start(OneUps());

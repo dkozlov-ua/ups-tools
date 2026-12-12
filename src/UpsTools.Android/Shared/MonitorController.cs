@@ -135,7 +135,7 @@ public sealed class MonitorController
     /// <summary>What this device shares: the UPSes it is connected to itself, with their latest readings.</summary>
     public SharingHub Hub { get; }
 
-    /// <summary>The paired UPSes, in the order they were paired.</summary>
+    /// <summary>The paired UPSes, in the user's order (<see cref="Move"/>); new ones go last.</summary>
     public List<UpsUnit> Upses { get; } = [];
 
     public bool HasSeveral => Upses.Count > 1;
@@ -218,6 +218,24 @@ public sealed class MonitorController
         unit.Settings.Label = label;
         Save();
         RefreshTitles();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Moves <paramref name="unit"/> to position <paramref name="to"/> (clamped to the list): the dashboard, the status
+    /// notification and the widgets list the UPSes in this order.
+    /// </summary>
+    public void Move(UpsUnit unit, int to)
+    {
+        var from = Upses.IndexOf(unit);
+        to = Math.Clamp(to, 0, Upses.Count - 1);
+        if (from < 0 || from == to) return;
+
+        Upses.RemoveAt(from);
+        Upses.Insert(to, unit);
+        Settings.Upses.RemoveAt(from);
+        Settings.Upses.Insert(to, unit.Settings);
+        Save();
         Changed?.Invoke();
     }
 
